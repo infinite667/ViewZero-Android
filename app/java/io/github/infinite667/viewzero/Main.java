@@ -72,7 +72,7 @@ public class Main extends Activity {
         started();
         enter(getIntent());
         // Wakes the web engine once the first screen is there, so that the first page opens sooner.
-        hand.postDelayed(() -> { workers(); if (front != null) front.warm(); }, 500);
+        hand.postDelayed(() -> { workers(); if (front != null) front.warm(); store.warm(); }, 500);
         hand.postDelayed(() -> { if (!isDestroyed()) update.look(false); }, 3000);
     }
     private static boolean watched;
@@ -86,7 +86,7 @@ public class Main extends Activity {
                 for (Map.Entry<String, String> h : r.getRequestHeaders().entrySet()) if (h.getKey().equalsIgnoreCase("Referer")) from = h.getValue();
                 String to = r.getUrl().toString();
                 if (from == null || !to.startsWith("http") || !store.on("shield") || Tab.EXEMPT.contains(Core.host(from))) return null;
-                return Core.unwanted(to, from, "?") ? Tab.no() : null;
+                return Core.unwanted(to, from, "?") ? Tab.no(false) : null;
             }
         });
     }
@@ -227,12 +227,12 @@ public class Main extends Activity {
             if (t == front) at = a.length();
             a.put(new JSONArray().put(t.url).put(t.title));
         }
-        store.set("tabs", a.toString());
+        store.tabs(a.toString());
         store.set("front", at);
     }
     private void restore() {
         try {
-            JSONArray a = new JSONArray(store.text("tabs"));
+            JSONArray a = new JSONArray(store.tabs());
             for (int i = 0; i < a.length(); i++) {
                 Tab t = new Tab(this);
                 t.url = a.getJSONArray(i).getString(0);

@@ -17,7 +17,7 @@ final class Clear {
     }
     static void everything(Main m) {
         m.store.forgetSince(0);
-        m.store.set("tabs", "[]");
+        m.store.tabs("[]");
         sites(m);
         cache(m);
     }

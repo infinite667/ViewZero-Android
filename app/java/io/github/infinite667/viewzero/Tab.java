@@ -9,7 +9,7 @@ import android.os.*;
 import android.view.*;
 import android.view.inputmethod.*;
 import android.webkit.*;
-import java.io.ByteArrayInputStream;
+import java.io.*;
 import java.util.*;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.json.*;
@@ -264,9 +264,10 @@ final class Tab {
                 return null;
             }
             if (!shielded || !to.startsWith("http")) return null;
-            if (!Core.unwanted(to, page, kind(r))) return null;
+            String kind = kind(r);
+            if (!Core.unwanted(to, page, kind)) return null;
             count(to);
-            return no();
+            return no(kind.equals("subdocument"));
         }
         @Override public void onPageStarted(WebView w, String at, Bitmap b) {
             if (unwanted(at)) { w.stopLoading(); return; }
@@ -358,8 +359,16 @@ final class Tab {
         if (p.endsWith(".mp4") || p.endsWith(".webm") || p.endsWith(".mp3") || p.endsWith(".m4a")) return "media";
         return r.getMethod().equals("POST") ? "xhr" : "?";
     }
-    static WebResourceResponse no() {
-        return new WebResourceResponse("text/plain", "utf-8", 403, "Blocked", Collections.emptyMap(), new ByteArrayInputStream(new byte[0]));
+    /**
+     * The answer to a blocked request. A page can take any answer, even a refusal, as a sign that the request went out,
+     * so it fails like a lost connection. A frame gets an empty page instead, because a failure would draw an error in it.
+     */
+    static WebResourceResponse no(boolean frame) {
+        InputStream in = frame ? new ByteArrayInputStream(new byte[0]) : new InputStream() {
+            @Override public int read() throws IOException { throw new IOException("Blocked"); }
+            @Override public int available() throws IOException { throw new IOException("Blocked"); }
+        };
+        return new WebResourceResponse("text/plain", "utf-8", 403, "Blocked", Collections.singletonMap("Cache-Control", "no-store"), in);
     }
     private void count(String what) {
         blocked.incrementAndGet();

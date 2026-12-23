@@ -32,6 +32,7 @@ This is the Android version of ViewZero, and it is an early version. ViewZero fo
 | Reading Mode | Shows only the article |
 | Screenshots and Page Recording | Built in. Other apps can't capture ViewZero unless you allow it |
 | Suggestions | Shows history, bookmarks and searches as you type |
+| Stored data | History, bookmarks, open tabs and site permissions are encrypted with a key from your phone's key store |
 | Updates | Looks on GitHub each time it starts, and installs only after you agree |
 
 Extensions, torrents, profiles and tab groups are only in the Windows version for now.
