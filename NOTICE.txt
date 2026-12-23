@@ -1,0 +1,32 @@
+ViewZero for Android
+Copyright (c) 2026 Murat Mehmeti. All rights reserved. Free to use.
+https://github.com/infinite667/ViewZero-Android
+
+Ad blocking uses adblock-rust 0.14.0 by Brave Software, Inc.
+Unmodified source https://crates.io/crates/adblock/0.14.0
+Mozilla Public License 2.0 https://mozilla.org/MPL/2.0/
+
+EasyList and EasyPrivacy are by The EasyList authors (https://easylist.to/).
+These lists are used under Creative Commons Attribution-ShareAlike 3.0 Unported.
+https://creativecommons.org/licenses/by-sa/3.0/
+The application compiles the two lists to an optimized representation. The
+compiled list data is provided under the same license. Original filter lists
+https://easylist.to/easylist/easylist.txt
+https://easylist.to/easylist/easyprivacy.txt
+Local snapshots and versions can differ from these current sources.
+
+Saved passwords use argon2 0.6 and aes-gcm 0.10 by the RustCrypto Developers, unmodified.
+Apache License 2.0 https://www.apache.org/licenses/LICENSE-2.0
+https://github.com/RustCrypto
+
+Translation uses the Bergamot translator and language models by Mozilla and the Bergamot project.
+The engine and the models are downloaded from Mozilla when they are first used.
+Mozilla Public License 2.0 https://mozilla.org/MPL/2.0/
+https://github.com/mozilla/translations
+
+Reading mode uses Readability by Arc90 Inc and Mozilla, unmodified.
+Apache License 2.0 https://www.apache.org/licenses/LICENSE-2.0
+https://github.com/mozilla/readability
+
+Language files are unpacked with ruzstd 0.9 by Moritz Borcherding, unmodified.
+MIT License https://github.com/KillingSpark/zstd-rs/blob/master/LICENSE
