@@ -1,0 +1,22 @@
+<!DOCTYPE html><meta name=viewport content="width=device-width"><title>Test page</title><style>body{font:18px sans-serif;margin:8px}a,button,input{display:block;width:100%;height:48px;margin:3px 0;font-size:18px;box-sizing:border-box}</style>
+<div id=log>log</div>
+<script>const say=s=>log.textContent=s;
+const s=document.createElement('script');s.src='https://www.google-analytics.com/analytics.js';s.onerror=()=>ad.textContent='ad script blocked';s.onload=()=>ad.textContent='AD SCRIPT LOADED';document.head.append(s)
+try{window.open('https://example.com/?auto')}catch{}</script>
+<div id=ad>waiting</div><div class="ad-banner adsbox" style="height:20px;background:red">VISIBLE AD BOX</div>
+<a target=_blank href="b.html">A1 new tab</a>
+<button onclick="window.open('https://securepubads.g.doubleclick.net/x')">A2 ad popup</button>
+<button onclick="window.open('b.html');setTimeout(()=>location='https://example.com/?under',300)">A3 tab under</button>
+<a href="file.bin">A4 download</a>
+<a href="magnet:?xt=urn:btih:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa&dn=x">A5 magnet</a>
+<a href="intent://x/#Intent;scheme=nonsense;S.browser_fallback_url=https%3A%2F%2Fexample.com%2Ffall;end">A6 intent</a>
+<button onclick="say(confirm('Sure?'))">A7 confirm</button>
+<button onclick="navigator.mediaDevices.getUserMedia({video:true}).then(()=>say('camera ok'),e=>say('camera '+e.name))">A8 camera</button>
+<button onclick="navigator.geolocation.getCurrentPosition(()=>say('place ok'),e=>say('place '+e.message))">A9 place</button>
+<button onclick="document.documentElement.requestFullscreen()">B1 full</button>
+<input type=file onchange="say('file '+this.files[0].name)">
+<a href="http://neverssl.com/">B3 http</a>
+<a href="https://expired.badssl.com/">B4 bad cert</a>
+<a href="https://nosuchsite.viewzero-check.example/">B5 missing</a>
+<button onclick="document.cookie='a=1;max-age=99999';localStorage.x=1;say('cookie '+document.cookie)">B6 cookie</button>
+<button onclick="say('has '+document.cookie+' '+localStorage.x)">B7 read</button>

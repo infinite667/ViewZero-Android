@@ -1,0 +1,5 @@
+out/
+dist/
+target/
+*.jks
+tools/phone-test.sh

@@ -42,8 +42,18 @@ Extensions, torrents, profiles and tab groups are only in the Windows version fo
 2. Open it. Android asks you to allow installs from your browser or file app.
 3. The app is not on Google Play, so Google Play Protect may show a warning.
 
+## Building
+
+The screens are plain Java, without Gradle or extra libraries. Ad blocking, HTTPS checks and the Vault are written in Rust, in `core`. The scripts run in Git Bash on Windows.
+
+1. Install a JDK, the Android SDK (platform 36 and build tools 36.1.0), the NDK, and Rust with the three Android targets named in `core.sh`.
+2. Make a folder `android-tools` beside this one, with a file `env.sh` that sets `$T` to that folder, and `JAVA_HOME` and `PATH` for the tools. The SDK belongs in `$T/sdk` and the NDK in `$T/sdk/ndk`.
+3. Run `sh core.sh`, then `LIBS=core/target KEY=your.jks KEYPASS=password.txt sh build.sh`.
+
+`cargo test` in `core` tests the Rust part. An APK that you build has your own signature, so it cannot update the official one.
+
 ## Licence
 
-You can use the official releases for free. You may not copy, change or share your own version without permission. See the [licence](LICENSE). The source code of the Android app is not published here.
+You can read the code and use the official releases for free. You may not copy the code, build on it or share your own version without permission. See the [licence](LICENSE).
 
 ViewZero uses open source parts with their own licences. They are listed in [NOTICE.txt](NOTICE.txt).

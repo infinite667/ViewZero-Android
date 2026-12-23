@@ -1,5 +1,5 @@
 ViewZero for Android
-Copyright (c) 2026 Murat Mehmeti. All rights reserved. Free to use.
+Copyright (c) 2026 Murat Mehmeti. All rights reserved. Free to use. The source code is public to read, but not to reuse.
 https://github.com/infinite667/ViewZero-Android
 
 Ad blocking uses adblock-rust 0.14.0 by Brave Software, Inc.

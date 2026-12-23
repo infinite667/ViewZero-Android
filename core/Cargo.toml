@@ -1,0 +1,32 @@
+[package]
+name = "viewzero-core"
+version = "0.1.0"
+authors = ["Murat Mehmeti"]
+edition = "2021"
+publish = false
+
+[lib]
+name = "viewzero"
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+adblock = { version = "=0.14.0", default-features = false, features = ["embedded-domain-resolver","full-regex-handling"] }
+jni = { version = "0.21", default-features = false }
+url = "2.5"
+# The Vault, in the same format as on Windows.
+argon2 = { version = "0.6", default-features = false, features = ["alloc", "zeroize"] }
+aes-gcm = { version = "0.10", default-features = false, features = ["aes", "alloc", "zeroize"] }
+getrandom = "0.3"
+zeroize = "1"
+# Unpacks the language files for translation.
+ruzstd = { version = "0.9", default-features = false, features = ["std"] }
+
+[dev-dependencies]
+flate2 = "1"
+
+[profile.release]
+opt-level = "z"
+codegen-units = 1
+lto = true
+panic = "abort"
+strip = true

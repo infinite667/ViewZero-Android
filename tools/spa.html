@@ -1,0 +1,2 @@
+<!doctype html><meta name=viewport content="width=device-width"><title>App login</title><body style="font:18px sans-serif">
+<h2>App</h2><form id=f onsubmit="event.preventDefault();setTimeout(()=>{f.remove();document.body.append('welcome')},400)"><p><input name=email type=email placeholder=Email style="font-size:20px"><p><input type=password name=password placeholder=Password style="font-size:20px"><p><button style="font-size:22px;padding:10px 30px">Go</button></form><pre id=o></pre><script>f.oninput=()=>o.textContent=f.email.value+' '+f.password.value.length</script>
