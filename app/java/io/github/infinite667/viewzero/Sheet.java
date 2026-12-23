@@ -1,6 +1,7 @@
 package io.github.infinite667.viewzero;
 
 import android.content.Context;
+import android.os.SystemClock;
 import android.view.*;
 import android.widget.*;
 
@@ -10,13 +11,14 @@ final class Sheet {
     final LinearLayout body;
     private final FrameLayout cover;
     private Runnable dismissed;
-    private boolean gone;
+    private boolean gone, careful;
+    private long since;
 
     Sheet(Main main, String title, String text) {
         this.main = main;
         cover = new FrameLayout(main);
         cover.setBackgroundColor(0x99000000);
-        cover.setOnClickListener(v -> close());
+        cover.setOnClickListener(v -> { if (!early()) close(); });
         body = Ui.box(main, true);
         body.setBackground(Ui.round(main, Ui.PANEL, 22));
         body.setPadding(0, Ui.dp(main, 14), 0, Ui.dp(main, 14));
@@ -66,12 +68,16 @@ final class Sheet {
         return this;
     }
     Sheet choice(String name, boolean primary, Runnable act) {
-        body.addView(Ui.action(main, name, primary, () -> { finish(); act.run(); }), Ui.gap(Ui.size(Ui.FULL, Ui.WRAP), main, 18, 8, 18, 0));
+        body.addView(Ui.action(main, name, primary, () -> { if (early()) return; finish(); act.run(); }), Ui.gap(Ui.size(Ui.FULL, Ui.WRAP), main, 18, 8, 18, 0));
         return this;
     }
+    /** For questions that a page causes: a tap in the first moment was meant for the page. */
+    Sheet careful() { careful = true; return this; }
+    private boolean early() { return careful && SystemClock.elapsedRealtime() - since < 600; }
     /** Runs when the person leaves without choosing. */
     Sheet otherwise(Runnable r) { dismissed = r; return this; }
     Sheet show() {
+        since = SystemClock.elapsedRealtime();
         main.sheet(this);
         main.root.addView(cover, new FrameLayout.LayoutParams(Ui.FULL, Ui.FULL));
         cover.setAlpha(0);

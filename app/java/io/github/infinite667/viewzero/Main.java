@@ -699,12 +699,12 @@ public class Main extends Activity {
             s.item(R.drawable.i_copy, "Copy link", null, () -> copy(link));
             s.item(R.drawable.i_share, "Share link", null, () -> share(link));
         }
-        if (pic) s.item(R.drawable.i_down, "Save picture", null, () -> fetch(t, image, URLUtil.guessFileName(image, null, null), null));
+        if (pic) s.item(R.drawable.i_down, "Save picture", null, () -> picture(t, image));
         s.show();
     }
     /** A link for another app. Only with the person's yes, and only to what the app offers to browsers. */
     void outside(Tab t, String to, boolean clicked) {
-        if (!clicked || t != front) return;
+        if (!clicked || t != front || barred()) return;
         Intent i;
         try { i = to.startsWith("intent:") ? Intent.parseUri(to, Intent.URI_INTENT_SCHEME) : new Intent(Intent.ACTION_VIEW, Uri.parse(to)); }
         catch (URISyntaxException e) { return; }
@@ -722,22 +722,67 @@ public class Main extends Activity {
                 catch (ActivityNotFoundException | SecurityException e) {
                     if (instead != null && Core.allowed(instead)) visit(instead); else say(torrent ? "There is no torrent app on this phone" : "No app on this phone can open this", null, null);
                 }
-            }).choice("Stay here", false, () -> { if (instead != null && Core.allowed(instead)) visit(instead); }).show();
+            }).choice("Stay here", false, () -> { if (instead != null && Core.allowed(instead)) visit(instead); }).careful().show();
     }
     void download(Tab t, String url, String agent, String about, String type, long size) {
+        // Nothing about private tabs shows on top of their lock.
+        if (barred()) return;
         if (!Core.allowed(url)) { say("ViewZero can't save this kind of file yet", null, null); return; }
         String name = URLUtil.guessFileName(url, about, type);
         String big = size > 0 ? android.text.format.Formatter.formatFileSize(this, size) + " from " : "From ";
         boolean app = name.toLowerCase(Locale.ROOT).endsWith(".apk");
         new Sheet(this, "Download " + name + "?", big + Core.host(url) + (app ? "\nThis file can install an app. Only continue if you trust the site." : ""))
-            .choice("Download", true, () -> fetch(t, url, name, type)).choice("Cancel", false, () -> {}).show();
+            .choice("Download", true, () -> fetch(t, url, name, type)).choice("Cancel", false, () -> {}).careful().show();
     }
+    /**
+     * The download service of Android sends the same cookies along when an address leads to another one, even to
+     * another site. So ViewZero finds the last address first, and each site only gets its own cookies.
+     */
+    private void picture(Tab t, String image) {
+        String agent = agent(t), page = t.url;
+        new Thread(() -> {
+            String at = image;
+            boolean ok = false;
+            try {
+                for (int i = 0; i < 10 && !ok; i++) {
+                    java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL(at).openConnection();
+                    try {
+                        c.setInstanceFollowRedirects(false);
+                        c.setConnectTimeout(15_000);
+                        c.setReadTimeout(15_000);
+                        c.setRequestProperty("User-Agent", agent);
+                        String cookie = CookieManager.getInstance().getCookie(at);
+                        if (cookie != null) c.setRequestProperty("Cookie", cookie);
+                        if (Core.host(page).equals(Core.host(at))) c.setRequestProperty("Referer", page);
+                        int code = c.getResponseCode();
+                        String next = c.getHeaderField("Location");
+                        if (code < 300 || code > 399) ok = code < 400;
+                        else if (next == null) break;
+                        else {
+                            String to = new java.net.URL(new java.net.URL(at), next).toString();
+                            if (!Core.allowed(to) || at.startsWith("https:") && !to.startsWith("https:")) break;
+                            at = to;
+                            continue;
+                        }
+                        break;
+                    } finally { c.disconnect(); }
+                }
+            } catch (java.io.IOException | RuntimeException e) { /* Told below. */ }
+            String last = at;
+            boolean fine = ok;
+            runOnUiThread(() -> {
+                if (isDestroyed()) return;
+                if (fine) fetch(t, last, URLUtil.guessFileName(last, null, null), null); else say("The picture could not be saved", null, null);
+            });
+        }, "picture").start();
+    }
+    private String agent(Tab t) { return t.web != null ? t.web.getSettings().getUserAgentString() : WebSettings.getDefaultUserAgent(this); }
     private void fetch(Tab t, String url, String name, String type) {
         try {
             DownloadManager.Request r = new DownloadManager.Request(Uri.parse(url));
             String cookie = CookieManager.getInstance().getCookie(url);
             if (cookie != null) r.addRequestHeader("Cookie", cookie);
-            r.addRequestHeader("User-Agent", t.web != null ? t.web.getSettings().getUserAgentString() : WebSettings.getDefaultUserAgent(this));
+            r.addRequestHeader("User-Agent", agent(t));
             if (Core.host(t.url).equals(Core.host(url))) r.addRequestHeader("Referer", t.url);
             if (type != null) r.setMimeType(type);
             r.setTitle(name);
@@ -746,6 +791,30 @@ public class Main extends Activity {
             getSystemService(DownloadManager.class).enqueue(r);
             say("Downloading " + name, "Show", () -> page("downloads"));
         } catch (RuntimeException e) { say("The download could not start", null, null); }
+    }
+
+    /** A message or question of a page: 0 is a message, 1 a question, 2 asks for a text, 3 asks before leaving. */
+    void speak(Tab t, String url, String text, String value, int kind, JsResult r) {
+        // Only the page that the person looks at may speak, and never on top of the private tab lock.
+        if (t != front || t.home || !awake || barred() || t.quiet) {
+            if (kind == 3) r.confirm(); else r.cancel();
+            if (t.quiet) t.hush();
+            return;
+        }
+        String host = Core.host(url), what = text == null ? "" : text.length() > 1500 ? text.substring(0, 1500) + "…" : text;
+        Runnable quiet = () -> { t.quiet = true; if (kind == 3) r.confirm(); else r.cancel(); };
+        boolean many = ++t.spoken > 2;
+        if (kind == 2) {
+            Sheet s = vault.form(host + " asks", what, new String[]{"Your answer"}, new String[]{value == null ? "" : value}, "OK", (v, done) -> { ((JsPromptResult) r).confirm(v[0]); done.accept(null); });
+            if (many) s.choice("Stop messages from this page", false, quiet);
+            s.careful().otherwise(r::cancel).show();
+            return;
+        }
+        Sheet s = kind == 3 ? new Sheet(this, "Leave this page?", "What you typed on " + host + " may not be saved.") : new Sheet(this, host + " says", what);
+        s.choice(kind == 3 ? "Leave" : "OK", true, r::confirm);
+        if (kind != 0) s.choice(kind == 3 ? "Stay" : "Cancel", false, r::cancel);
+        if (many) s.choice("Stop messages from this page", false, quiet);
+        s.careful().otherwise(r::cancel).show();
     }
 
     private Runnable afterAsk;
@@ -773,7 +842,7 @@ public class Main extends Activity {
             if (k.equals(PermissionRequest.RESOURCE_PROTECTED_MEDIA_ID)) want.put("protected video", k);
         }
         String from = Core.origin(r.getOrigin().toString());
-        if (from == null || want.isEmpty() || t != front) { r.deny(); return; }
+        if (from == null || want.isEmpty() || t != front || barred()) { r.deny(); return; }
         ask(from, new ArrayList<>(want.keySet()), s -> { asking = s; asked = r; }, ok -> {
             if (asked == r) { asked = null; asking = null; }
             if (!ok) { r.deny(); return; }
@@ -792,7 +861,7 @@ public class Main extends Activity {
     void unpermit(PermissionRequest r) { if (asked == r && asking != null) asking.close(); }
     void place(Tab t, String from, GeolocationPermissions.Callback c) {
         String site = Core.origin(from);
-        if (site == null || t != front) { c.invoke(from, false, false); return; }
+        if (site == null || t != front || barred()) { c.invoke(from, false, false); return; }
         ask(site, Collections.singletonList("location"), s -> {}, ok -> {
             if (!ok) { c.invoke(from, false, false); return; }
             phone(() -> c.invoke(from, has(Manifest.permission.ACCESS_COARSE_LOCATION) || has(Manifest.permission.ACCESS_FINE_LOCATION), false), Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.ACCESS_FINE_LOCATION);
@@ -813,7 +882,7 @@ public class Main extends Activity {
         s.choice("Allow", true, () -> pick.accept(new Boolean[]{true, true}));
         s.choice("Only this time", false, () -> pick.accept(new Boolean[]{true, false}));
         s.choice("Block", false, () -> pick.accept(new Boolean[]{false, true}));
-        s.otherwise(() -> done.accept(false)).show();
+        s.careful().otherwise(() -> done.accept(false)).show();
         shown.accept(s);
     }
     private ValueCallback<Uri[]> files;
@@ -858,6 +927,8 @@ public class Main extends Activity {
         if (v != null) {
             v.setBackgroundColor(0xff000000);
             root.addView(v, new FrameLayout.LayoutParams(Ui.FULL, Ui.FULL));
+            // Otherwise a page could draw an address bar of its own unnoticed.
+            say(Core.host(front.url) + " fills the screen. Go back to leave.", null, null);
         }
         if (Build.VERSION.SDK_INT >= 30) {
             WindowInsetsController k = getWindow().getInsetsController();

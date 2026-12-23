@@ -385,7 +385,7 @@ final class Vault {
     }
     void picked(int code, Uri u) {
         File temp = new File(main.getCacheDir(), code == SAVE ? "backup.vault" : "import.tmp");
-        if (u == null) { temp.delete(); return; }
+        if (u == null || !"content".equals(u.getScheme())) { temp.delete(); return; }
         Core.WORK.execute(() -> {
             boolean ok = false;
             try (InputStream in = code == SAVE ? new FileInputStream(temp) : main.getContentResolver().openInputStream(u);
@@ -509,7 +509,7 @@ final class Vault {
                 }
                 save(0, site, user, pass);
             }))
-            .choice("Not now", false, () -> {}).choice("Never for this site", false, () -> main.store.choose(site, "passwords", false, true)).show();
+            .choice("Not now", false, () -> {}).choice("Never for this site", false, () -> main.store.choose(site, "passwords", false, true)).careful().show();
     }
     private void replace(Entry old, String pass, String who) {
         new Sheet(main, "Update this password?", who).choice("Update", true, () -> save(old.id, old.site, old.user, pass))

@@ -65,6 +65,8 @@ final class Tab {
     /** The person chose this address. */
     void open(String to) {
         Core.clear(id);
+        spoken = 0;
+        quiet = false;
         go(to);
     }
     void go(String to) {
@@ -424,6 +426,8 @@ final class Tab {
         }
         @Override public InputConnection onCreateInputConnection(EditorInfo i) {
             InputConnection c = super.onCreateInputConnection(i);
+            // What is typed in private tabs should not turn up in the suggestions of the keyboard.
+            if (main.secret()) i.imeOptions |= EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING;
             return c == null ? null : new InputConnectionWrapper(c, false) {
                 @Override public boolean performEditorAction(int action) {
                     if (form.kind == 0) return super.performEditorAction(action);
@@ -513,7 +517,26 @@ final class Tab {
         });
     }
 
+    /** How often this page spoke up, and whether the person had enough of it. */
+    int spoken;
+    boolean quiet;
+    private int hushed;
+    private long hushedAt;
+    /** A page that goes on forever would stop all the others too, so it ends. */
+    void hush() {
+        long now = SystemClock.elapsedRealtime();
+        if (now - hushedAt > 3000) { hushedAt = now; hushed = 0; }
+        if (++hushed < 60 || web == null) return;
+        hushed = 0;
+        WebViewRenderProcess p = web.getWebViewRenderProcess();
+        if (p != null) p.terminate();
+    }
+
     private final class Chrome extends WebChromeClient {
+        @Override public boolean onJsAlert(WebView w, String at, String text, JsResult r) { main.speak(Tab.this, at, text, null, 0, r); return true; }
+        @Override public boolean onJsConfirm(WebView w, String at, String text, JsResult r) { main.speak(Tab.this, at, text, null, 1, r); return true; }
+        @Override public boolean onJsPrompt(WebView w, String at, String text, String value, JsPromptResult r) { main.speak(Tab.this, at, text, value, 2, r); return true; }
+        @Override public boolean onJsBeforeUnload(WebView w, String at, String text, JsResult r) { main.speak(Tab.this, at, text, null, 3, r); return true; }
         @Override public void onProgressChanged(WebView w, int n) { progress = n; main.progress(Tab.this); }
         @Override public void onReceivedTitle(WebView w, String t) {
             if (fault != null || t == null) return;
