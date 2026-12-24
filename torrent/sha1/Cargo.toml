@@ -1,0 +1,15 @@
+[package]
+name = "librqbit-sha1-wrapper"
+version = "9.1.0"
+authors = ["Murat Mehmeti"]
+edition = "2021"
+publish = false
+
+[features]
+default = []
+sha1-crypto-hash = []
+sha1-ring = []
+
+[dependencies]
+sha1 = "0.10"
+sha2 = "0.10"

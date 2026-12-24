@@ -1,0 +1,38 @@
+[package]
+name = "viewzero-torrent"
+version = "0.1.0"
+authors = ["Murat Mehmeti"]
+edition = "2021"
+publish = false
+
+[lib]
+name = "viewzero_torrent"
+crate-type = ["cdylib", "rlib"]
+
+[workspace]
+exclude = ["sha1"]
+
+[dependencies]
+librqbit = { version = "=9.1.0", default-features = false, features = ["disable-upload"] }
+# Its functions for torrent files exist only with one of these two names. The checksums come from the folder sha1.
+librqbit-core = { version = "=9.1.0", default-features = false, features = ["sha1-ring"] }
+jni = { version = "0.21", default-features = false }
+anyhow = "1"
+serde_json = "1"
+tokio = { version = "1", default-features = false, features = ["rt-multi-thread", "time", "sync"] }
+
+[patch.crates-io]
+librqbit-sha1-wrapper = { path = "sha1" }
+
+[profile.release]
+opt-level = "z"
+codegen-units = 1
+lto = true
+panic = "abort"
+strip = true
+
+# Every piece that arrives is checked, so this needs the speed.
+[profile.release.package.sha1]
+opt-level = 3
+[profile.release.package.sha2]
+opt-level = 3

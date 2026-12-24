@@ -1,6 +1,7 @@
 -keepclasseswithmembernames class * { native <methods>; }
 -keep class io.github.infinite667.viewzero.Main
 -keep class io.github.infinite667.viewzero.Private
+-keep class io.github.infinite667.viewzero.Downloader
 -dontwarn **
 -keepclassmembers class * { @android.webkit.JavascriptInterface <methods>; }
 -keepattributes RuntimeVisibleAnnotations

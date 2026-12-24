@@ -110,7 +110,16 @@ final class Pages extends LinearLayout {
             }), Ui.size(h, h));
         } else foot.setVisibility(GONE);
         refresh();
-        if (name.equals("tabs")) list.post(() -> { View v = column.getChildAt(Math.max(0, m.all.indexOf(m.front()) - 2)); if (v != null) list.scrollTo(0, v.getTop()); });
+        if (name.equals("tabs")) list.post(() -> { View v = column.getChildAt(m.all.indexOf(m.front()) / across()); if (v != null) list.scrollTo(0, Math.max(0, v.getTop() - Ui.dp(m, 40))); });
+    }
+    @Override protected void onAttachedToWindow() { super.onAttachedToWindow(); if (name.equals("downloads")) main.magnet.watch(true); }
+    @Override protected void onDetachedFromWindow() { super.onDetachedFromWindow(); if (name.equals("downloads")) main.magnet.watch(false); }
+    private boolean touched;
+    /** A list that is built again under a finger would lose the tap. */
+    @Override public boolean dispatchTouchEvent(MotionEvent e) {
+        int a = e.getActionMasked();
+        touched = a != MotionEvent.ACTION_UP && a != MotionEvent.ACTION_CANCEL;
+        return super.dispatchTouchEvent(e);
     }
     private String title() {
         switch (name) {
@@ -130,7 +139,7 @@ final class Pages extends LinearLayout {
     void refresh() {
         fixed.clear();
         switch (name) {
-            case "tabs": for (Tab t : main.all) fixed.add(tab(t)); break;
+            case "tabs": cards(); break;
             case "history": entries = main.store.history(find); break;
             case "bookmarks": entries = main.store.marks(find); break;
             case "downloads": downloads(); break;
@@ -166,18 +175,65 @@ final class Pages extends LinearLayout {
         t.setBackground(Ui.round(main, Ui.CARD, 7));
         return t;
     }
-    private View tab(Tab t) {
-        View icon;
-        if (t.home) icon = Ui.icon(main, R.drawable.i_home, Ui.ACCENT);
-        else if (t.icon != null) { ImageView i = new ImageView(main); i.setImageBitmap(t.icon); icon = i; }
-        else icon = letter(Ui.plain(t.url));
-        LinearLayout r = Ui.row(main, icon, t.name(), t.home ? null : Ui.plain(t.url), closer("Close tab", () -> main.close(t)));
-        r.setBackground(Ui.press(main, Ui.round(main, t == main.front() ? 0xff2f2842 : Ui.PANEL, 16), 16));
-        r.setOnClickListener(v -> { main.leave(); main.select(t); });
+    /** How many tabs fit beside each other. */
+    private int across() { return Math.max(2, main.getResources().getConfiguration().screenWidthDp / 200); }
+    private void cards() {
+        int wide = across();
+        for (int i = 0; i < main.all.size(); i += wide) {
+            LinearLayout line = Ui.box(main, false);
+            line.setGravity(Gravity.TOP);
+            line.setPadding(Ui.dp(main, 9), 0, Ui.dp(main, 9), 0);
+            for (int n = i; n < i + wide; n++) line.addView(n < main.all.size() ? card(main.all.get(n)) : new View(main), Ui.gap(Ui.rest(), main, 5, 5, 5, 5));
+            fixed.add(line);
+        }
+    }
+    private View face(Tab t) {
+        if (t.home) return Ui.icon(main, R.drawable.i_home, Ui.ACCENT);
+        if (t.icon == null) return letter(Ui.plain(t.url));
+        ImageView i = new ImageView(main);
+        i.setImageBitmap(t.icon);
+        return i;
+    }
+    /** A tab with its name and a small picture of its page. */
+    private View card(Tab t) {
+        boolean front = t == main.front();
+        LinearLayout c = Ui.box(main, true);
+        GradientDrawable back = Ui.round(main, front ? 0xff2f2842 : Ui.PANEL, 16);
+        if (front) back.setStroke(Ui.dp(main, 2), Ui.ACCENT);
+        c.setBackground(back);
+        int edge = Ui.dp(main, 5);
+        c.setPadding(edge, 0, edge, edge);
+        LinearLayout top = Ui.box(main, false);
+        top.addView(face(t), Ui.gap(Ui.size(Ui.dp(main, 18), Ui.dp(main, 18)), main, 7, 0, 7, 0));
+        TextView title = Ui.line(main, t.name(), 13, Ui.WHITE);
+        title.setTypeface(Ui.BOLD);
+        top.addView(title, Ui.rest());
+        ImageView close = Ui.button(main, R.drawable.i_close, "Close " + t.name(), v -> main.close(t));
+        top.addView(close, Ui.size(Ui.dp(main, 40), Ui.dp(main, 40)));
+        c.addView(top, Ui.size(Ui.FULL, Ui.dp(main, 40)));
+        boolean known = t.shot != null && t.shotOf.equals(t.place());
         FrameLayout f = new FrameLayout(main);
-        f.setPadding(Ui.dp(main, 12), Ui.dp(main, 4), Ui.dp(main, 12), Ui.dp(main, 4));
-        f.addView(r);
-        return f;
+        f.setOutlineProvider(new ViewOutlineProvider() { @Override public void getOutline(View x, Outline o) { o.setRoundRect(0, 0, x.getWidth(), x.getHeight(), Ui.dp(main, 11)); } });
+        f.setClipToOutline(true);
+        f.addView(new Peek(main, known ? t.shot : null));
+        if (!known) {
+            // The tab was not opened since ViewZero started, so there is no picture yet.
+            LinearLayout none = Ui.box(main, true);
+            none.setGravity(Gravity.CENTER);
+            none.addView(face(t), Ui.size(Ui.dp(main, 40), Ui.dp(main, 40)));
+            if (!t.home) {
+                TextView at = Ui.line(main, Core.host(t.url), 12, Ui.MUTED);
+                at.setGravity(Gravity.CENTER);
+                none.addView(at, Ui.gap(Ui.size(Ui.FULL, Ui.WRAP), main, 8, 10, 8, 0));
+            }
+            f.addView(none, new FrameLayout.LayoutParams(Ui.FULL, Ui.FULL));
+        }
+        c.addView(f, Ui.size(Ui.FULL, Ui.WRAP));
+        c.setForeground(Ui.press(main, null, 16));
+        c.setFocusable(true);
+        c.setContentDescription(t.name() + (front ? ", open now" : ""));
+        c.setOnClickListener(v -> { main.leave(); main.select(t); });
+        return c;
     }
     private View entry(Store.Entry e, int i) {
         LinearLayout r = Ui.row(main, letter(Ui.plain(e.url)), e.title, Ui.plain(e.url), closer("Delete", () -> { main.store.forget(e); refresh(); }));
@@ -225,7 +281,45 @@ final class Pages extends LinearLayout {
                 fixed.add(0, r);
             }
         }
-        if (busy && !ticking) { ticking = true; postDelayed(() -> { ticking = false; if (isAttachedToWindow()) refresh(); }, 800); }
+        List<org.json.JSONObject> all = main.magnet.rows();
+        if (!all.isEmpty()) {
+            if (!fixed.isEmpty()) fixed.add(0, heading("Files"));
+            int at = 0;
+            fixed.add(at++, heading("Torrents"));
+            for (org.json.JSONObject t : all) fixed.add(at++, torrent(t));
+        }
+        // The list of torrents comes from another process and can change at any time.
+        if (!ticking) { ticking = true; postDelayed(this::tick, busy || !all.isEmpty() ? 1000 : 2000); }
+    }
+    private void tick() {
+        if (touched && isAttachedToWindow()) { postDelayed(this::tick, 300); return; }
+        ticking = false;
+        if (isAttachedToWindow()) refresh();
+    }
+    private View torrent(org.json.JSONObject t) {
+        long id = t.optLong("id");
+        String state = t.optString("state"), title = t.optString("name");
+        boolean ready = state.equals("finished"), busy = state.equals("active") || state.equals("search");
+        LinearLayout end = Ui.box(main, false);
+        int h = Ui.dp(main, 44);
+        if (!ready) end.addView(Ui.button(main, busy ? R.drawable.i_pause : R.drawable.i_play, busy ? "Pause" : "Go on", v -> { main.magnet.order(id, busy ? "pause" : "resume"); postDelayed(this::refresh, 250); }), Ui.size(h, h));
+        end.addView(closer("Remove", () -> {
+            Sheet s = new Sheet(main, ready ? "Remove " + title + "?" : "Cancel " + title + "?", ready ? "Deleted files cannot be brought back." : "This also deletes the part that is already there.");
+            Runnable soon = () -> postDelayed(this::refresh, 250);
+            if (ready) s.choice("Only remove it from this list", true, () -> { main.magnet.remove(id, false); soon.run(); }).choice("Delete the files too", false, () -> { main.magnet.remove(id, true); soon.run(); }).choice("Cancel", false, () -> {});
+            else s.choice("Cancel the torrent", true, () -> { main.magnet.remove(id, true); soon.run(); }).choice("Keep it", false, () -> {});
+            s.show();
+        }));
+        LinearLayout r = Ui.row(main, Ui.icon(main, R.drawable.i_down, state.equals("error") ? Ui.RED : ready ? Ui.ACCENT : Ui.MUTED), title, main.magnet.detail(t), end);
+        r.setOnClickListener(v -> { if (ready) main.magnet.open(t); else main.say("The torrent is not finished", null, null); });
+        if (ready || t.optLong("total") == 0) return r;
+        LinearLayout l = Ui.box(main, true);
+        l.addView(r);
+        ProgressBar p = new ProgressBar(main, null, android.R.attr.progressBarStyleHorizontal);
+        p.setMax(100);
+        p.setProgress(Magnet.percent(t));
+        l.addView(p, Ui.gap(Ui.size(Ui.FULL, Ui.dp(main, 4)), main, 58, 0, 18, 6));
+        return l;
     }
 
     // ---- The Vault
@@ -431,7 +525,7 @@ final class Pages extends LinearLayout {
         if (Made.UPDATES) link(R.drawable.i_heart, "Support ViewZero", "Donate any amount with PayPal", () -> { main.leave(); main.fresh("https://www.paypal.com/paypalme/muratox667", true); });
         android.content.pm.PackageInfo w = WebView.getCurrentWebViewPackage();
         link(R.drawable.i_info, "Web engine", w == null ? "Not found" : "Android System WebView " + w.versionName, () -> {});
-        TextView n = Ui.text(main, "Ad blocking: adblock-rust by Brave Software (MPL-2.0), with data by the EasyList authors. Reading mode: Mozilla Readability (Apache-2.0). Translation: Bergamot by Mozilla (MPL-2.0).", 12.5f, Ui.MUTED);
+        TextView n = Ui.text(main, "Ad blocking: adblock-rust by Brave Software (MPL-2.0), with data by the EasyList authors. Reading mode: Mozilla Readability (Apache-2.0). Translation: Bergamot by Mozilla (MPL-2.0). Torrents: librqbit by Igor Katson (Apache-2.0).", 12.5f, Ui.MUTED);
         n.setPadding(Ui.dp(main, 18), Ui.dp(main, 12), Ui.dp(main, 18), Ui.dp(main, 24));
         fixed.add(n);
     }

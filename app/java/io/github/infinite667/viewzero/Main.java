@@ -31,6 +31,7 @@ public class Main extends Activity {
     Vault vault;
     Update update;
     Translate translate;
+    Magnet magnet;
     FrameLayout root, middle;
     private LinearLayout column, top, bottom, find;
     private EditText address, finder;
@@ -64,6 +65,7 @@ public class Main extends Activity {
         vault = new Vault(this);
         translate = new Translate(this);
         update = new Update(this);
+        magnet = new Magnet(this);
         guard();
         build();
         if (!secret() && cold && store.on("clear_exit")) Clear.everything(this);
@@ -100,7 +102,7 @@ public class Main extends Activity {
         String go = i == null ? null : i.getStringExtra("go");
         if (go != null) {
             i.removeExtra("go");
-            if (go.equals("tabs")) { leave(); page("tabs"); }
+            if (go.equals("tabs") || go.equals("downloads")) { leave(); page(go); }
             if (go.equals("new")) { leave(); if (!front.home || !front.url.isEmpty()) fresh(null, true); }
         }
         String to = i == null || (i.getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0 ? null : i.getDataString();
@@ -150,12 +152,13 @@ public class Main extends Activity {
     @Override protected void onDestroy() {
         if (isFinishing() && !secret() && store.on("clear_exit")) Clear.everything(this);
         update.drop();
+        magnet.watch(false);
         for (Tab t : all) t.drop();
         super.onDestroy();
     }
     @Override public void onTrimMemory(int level) {
         super.onTrimMemory(level);
-        if (level >= TRIM_MEMORY_BACKGROUND || level == TRIM_MEMORY_RUNNING_CRITICAL || level == TRIM_MEMORY_RUNNING_LOW) rest(1);
+        if (level >= TRIM_MEMORY_BACKGROUND || level == TRIM_MEMORY_RUNNING_CRITICAL || level == TRIM_MEMORY_RUNNING_LOW) { rest(1); shots(4); }
     }
     @Override public void onConfigurationChanged(Configuration c) { super.onConfigurationChanged(c); if (film != null) film.stop(); home.arrange(); }
 
@@ -175,6 +178,7 @@ public class Main extends Activity {
         waiting.remove(t);
         if (!all.contains(t)) all.add(front == null ? all.size() : all.indexOf(front) + 1, t);
         if (front != t) {
+            snap(null);
             if (whole != null) full(null, null);
             if (front != null) {
                 Core.show(front.id, false);
@@ -196,6 +200,42 @@ public class Main extends Activity {
         for (Tab t : all) if (t.web != null && t != front) awake.add(t);
         awake.sort((a, b) -> Long.compare(b.used, a.used));
         for (int i = Math.max(0, keep - 1); i < awake.size(); i++) awake.get(i).sleep();
+    }
+    // ---- Small pictures of the tabs. They stay in memory and are never written down.
+    private long covered;
+    /** Takes a picture of the page in front, unless something else is on the screen. `then` runs in any case. */
+    void snap(Runnable then) {
+        Tab t = front;
+        int w = middle.getWidth(), h = Math.min(middle.getHeight(), Math.round(w * Peek.TALL));
+        // What was closed a moment ago is still in the last picture of the screen.
+        boolean clear = t != null && awake && !barred() && page == null && whole == null && sheets.isEmpty() && !address.hasFocus() && !t.covered && SystemClock.uptimeMillis() - covered > 250;
+        if (!clear || w < 2 || h < 2) { if (then != null) then.run(); return; }
+        String of = t.place();
+        int[] at = new int[2];
+        middle.getLocationInWindow(at);
+        Bitmap b = Bitmap.createBitmap(w / 2, h / 2, Bitmap.Config.ARGB_8888);
+        Runnable[] next = {then};
+        Runnable go = () -> { Runnable r = next[0]; next[0] = null; if (r != null) r.run(); };
+        try {
+            PixelCopy.request(getWindow(), new Rect(at[0], at[1], at[0] + w, at[1] + h), b, r -> {
+                if (r == PixelCopy.SUCCESS && all.contains(t) && t.place().equals(of)) {
+                    // Half the memory, and nobody sees the difference at this size.
+                    t.shot = b.copy(Bitmap.Config.RGB_565, false);
+                    t.shotOf = of;
+                    shots(24);
+                }
+                b.recycle();
+                go.run();
+            }, hand);
+        } catch (IllegalArgumentException e) { go.run(); return; }
+        // The screen does not wait for a slow phone.
+        hand.postDelayed(go, 200);
+    }
+    private void shots(int keep) {
+        List<Tab> have = new ArrayList<>();
+        for (Tab t : all) if (t.shot != null) have.add(t);
+        have.sort((a, b) -> Long.compare(b.used, a.used));
+        for (int i = keep; i < have.size(); i++) have.get(i).shot = null;
     }
     void close(Tab t) {
         int at = all.indexOf(t);
@@ -368,7 +408,7 @@ public class Main extends Activity {
         many.setBackground(Ui.press(this, null, 14));
         many.setContentDescription("Tabs");
         many.setFocusable(true);
-        many.setOnClickListener(v -> page("tabs"));
+        many.setOnClickListener(v -> snap(() -> { if (page == null && !isDestroyed()) page("tabs"); }));
         many.setOnLongClickListener(v -> { fresh(null, true); return true; });
         for (View v : new View[]{back, forward, Ui.button(this, R.drawable.i_home, "Home", v -> goHome()), many, Ui.button(this, R.drawable.i_menu, "Menu", v -> menu())}) {
             LinearLayout.LayoutParams p = Ui.size(0, Ui.dp(this, 46));
@@ -488,6 +528,7 @@ public class Main extends Activity {
     /** What the person typed: an address, or words to search for. */
     void enter(String s) {
         if (s.trim().isEmpty()) return;
+        if (Magnet.is(s.trim())) { release(); torrent(s.trim()); return; }
         String to = Core.resolve(s, store.provider());
         if (to == null) { say("ViewZero can't open this address", null, null); return; }
         visit(to);
@@ -549,6 +590,7 @@ public class Main extends Activity {
     void page(String name) {
         release();
         if (page != null) root.removeView(page);
+        note(null);
         page = new Pages(this, name);
         root.addView(page, new FrameLayout.LayoutParams(Ui.FULL, Ui.FULL));
     }
@@ -557,12 +599,16 @@ public class Main extends Activity {
         getSystemService(InputMethodManager.class).hideSoftInputFromWindow(root.getWindowToken(), 0);
         root.removeView(page);
         page = null;
+        covered = SystemClock.uptimeMillis();
         show();
     }
     void sheet(Sheet s) { sheets.push(s); }
-    void sheetGone(Sheet s) { sheets.remove(s); }
+    void sheetGone(Sheet s) { sheets.remove(s); covered = SystemClock.uptimeMillis(); }
+    void refreshed() { if (page != null) page.refresh(); }
     private void menu() {
         Tab t = front;
+        // From here a new tab can come to the front, and then it is too late.
+        snap(null);
         boolean web = !t.home && t.fault == null && Core.allowed(t.url);
         Sheet s = new Sheet(this, null, null);
         if (web) {
@@ -632,8 +678,9 @@ public class Main extends Activity {
         startActivity(Intent.createChooser(new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, url), null));
     }
     private View note;
+    private void note(View v) { if (note != null) root.removeView(note); note = v; }
     void say(String s, String act, Runnable run) {
-        if (note != null) root.removeView(note);
+        note(null);
         LinearLayout l = Ui.box(this, false);
         l.setBackground(Ui.round(this, 0xff322d42, 14));
         l.setPadding(Ui.dp(this, 16), Ui.dp(this, 12), Ui.dp(this, 16), Ui.dp(this, 12));
@@ -717,20 +764,35 @@ public class Main extends Activity {
         i.setComponent(null);
         i.setSelector(null);
         i.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-        boolean torrent = scheme.equals("magnet");
-        new Sheet(this, torrent ? "Open this torrent in another app?" : "Open another app?", Core.host(t.url) + " wants to open " + (torrent ? "a torrent app" : "another app on your phone") + ".")
+        if (Magnet.is(to)) { torrent(to); return; }
+        new Sheet(this, "Open another app?", Core.host(t.url) + " wants to open another app on your phone.")
             .choice("Open", true, () -> {
                 try { startActivity(i); }
                 catch (ActivityNotFoundException | SecurityException e) {
-                    if (instead != null && Core.allowed(instead)) visit(instead); else say(torrent ? "There is no torrent app on this phone" : "No app on this phone can open this", null, null);
+                    if (instead != null && Core.allowed(instead)) visit(instead); else say("No app on this phone can open this", null, null);
                 }
             }).choice("Stay here", false, () -> { if (instead != null && Core.allowed(instead)) visit(instead); }).careful().show();
+    }
+    private void torrent(String link) {
+        magnet.offer(link, () -> {
+            try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(link)).addCategory(Intent.CATEGORY_BROWSABLE).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); }
+            catch (ActivityNotFoundException | SecurityException e) { say("There is no torrent app on this phone", null, null); }
+        });
     }
     void download(Tab t, String url, String agent, String about, String type, long size) {
         // Nothing about private tabs shows on top of their lock.
         if (barred()) return;
         if (!Core.allowed(url)) { say("ViewZero can't save this kind of file yet", null, null); return; }
         String name = URLUtil.guessFileName(url, about, type);
+        if (Magnet.file(name, type) && size <= Magnet.LARGEST) {
+            follow(t, url, Magnet.LARGEST, (last, data) -> {
+                if (barred()) return;
+                // Every torrent file is a list that starts like this.
+                if (data == null || data.length == 0 || data[0] != 'd') { say("The torrent file could not be loaded", null, null); return; }
+                magnet.offer(data, name, () -> fetch(t, last, name, type));
+            });
+            return;
+        }
         String big = size > 0 ? android.text.format.Formatter.formatFileSize(this, size) + " from " : "From ";
         boolean app = name.toLowerCase(Locale.ROOT).endsWith(".apk");
         new Sheet(this, "Download " + name + "?", big + Core.host(url) + (app ? "\nThis file can install an app. Only continue if you trust the site." : ""))
@@ -741,9 +803,14 @@ public class Main extends Activity {
      * another site. So ViewZero finds the last address first, and each site only gets its own cookies.
      */
     private void picture(Tab t, String image) {
+        follow(t, image, 0, (last, data) -> { if (last != null) fetch(t, last, URLUtil.guessFileName(last, null, null), null); else say("The picture could not be saved", null, null); });
+    }
+    /** Tells the last address, or null, and with `most` above 0 also what is there. */
+    private void follow(Tab t, String from, int most, java.util.function.BiConsumer<String, byte[]> done) {
         String agent = agent(t), page = t.url;
         new Thread(() -> {
-            String at = image;
+            String at = from;
+            byte[] data = null;
             boolean ok = false;
             try {
                 for (int i = 0; i < 10 && !ok; i++) {
@@ -758,7 +825,7 @@ public class Main extends Activity {
                         if (Core.host(page).equals(Core.host(at))) c.setRequestProperty("Referer", page);
                         int code = c.getResponseCode();
                         String next = c.getHeaderField("Location");
-                        if (code < 300 || code > 399) ok = code < 400;
+                        if (code < 300 || code > 399) { ok = code < 400; if (ok && most > 0) data = body(c, most); }
                         else if (next == null) break;
                         else {
                             String to = new java.net.URL(new java.net.URL(at), next).toString();
@@ -770,13 +837,18 @@ public class Main extends Activity {
                     } finally { c.disconnect(); }
                 }
             } catch (java.io.IOException | RuntimeException e) { /* Told below. */ }
-            String last = at;
-            boolean fine = ok;
-            runOnUiThread(() -> {
-                if (isDestroyed()) return;
-                if (fine) fetch(t, last, URLUtil.guessFileName(last, null, null), null); else say("The picture could not be saved", null, null);
-            });
-        }, "picture").start();
+            String last = ok ? at : null;
+            byte[] got = data;
+            runOnUiThread(() -> { if (!isDestroyed()) done.accept(last, got); });
+        }, "follow").start();
+    }
+    private static byte[] body(java.net.HttpURLConnection c, int most) throws java.io.IOException {
+        try (java.io.InputStream in = c.getInputStream()) {
+            java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+            byte[] b = new byte[1 << 16];
+            for (int n; (n = in.read(b)) > 0; ) { out.write(b, 0, n); if (out.size() > most) throw new java.io.IOException("size"); }
+            return out.toByteArray();
+        }
     }
     private String agent(Tab t) { return t.web != null ? t.web.getSettings().getUserAgentString() : WebSettings.getDefaultUserAgent(this); }
     private void fetch(Tab t, String url, String name, String type) {
@@ -821,7 +893,7 @@ public class Main extends Activity {
 
     private Runnable afterAsk;
     /** The phone's own question comes after ours, once for each kind. */
-    private void phone(Runnable then, String... what) {
+    void phone(Runnable then, String... what) {
         List<String> missing = new ArrayList<>();
         for (String p : what) if (checkSelfPermission(p) != PackageManager.PERMISSION_GRANTED) missing.add(p);
         if (missing.isEmpty()) { then.run(); return; }

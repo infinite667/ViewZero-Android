@@ -28,5 +28,9 @@ Reading mode uses Readability by Arc90 Inc and Mozilla, unmodified.
 Apache License 2.0 https://www.apache.org/licenses/LICENSE-2.0
 https://github.com/mozilla/readability
 
+Torrents use librqbit 9.1 by Igor Katson, unmodified. Its checksums come from sha1 and sha2 by the RustCrypto Developers.
+Apache License 2.0 https://www.apache.org/licenses/LICENSE-2.0
+https://github.com/ikatson/rqbit
+
 Language files are unpacked with ruzstd 0.9 by Moritz Borcherding, unmodified.
 MIT License https://github.com/KillingSpark/zstd-rs/blob/master/LICENSE

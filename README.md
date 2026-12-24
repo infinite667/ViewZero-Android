@@ -4,7 +4,7 @@
 
 <img src="assets/viewzero.svg" width="96" alt="ViewZero logo">
 
-![Android 10 or newer](https://img.shields.io/badge/Android-10%20or%20newer-3DDC84?style=flat-square) ![Core: Rust](https://img.shields.io/badge/Core-Rust-B7410E?style=flat-square) ![APK: 7.7 MB](https://img.shields.io/badge/APK-7.7%20MB-8052EF?style=flat-square)
+![Android 10 or newer](https://img.shields.io/badge/Android-10%20or%20newer-3DDC84?style=flat-square) ![Core: Rust](https://img.shields.io/badge/Core-Rust-B7410E?style=flat-square) ![APK: 9.4 MB](https://img.shields.io/badge/APK-9.4%20MB-8052EF?style=flat-square)
 
 *A lightweight browser for Android, focused on performance and security.*
 
@@ -32,11 +32,13 @@ This is the Android version of ViewZero, and it is an early version. ViewZero fo
 | Translation | Happens on your phone. No page text is sent anywhere |
 | Reading Mode | Shows only the article |
 | Screenshots and Page Recording | Built in. Other apps can't capture ViewZero unless you allow it |
+| Tab Previews | Shows a small picture of each open tab. The pictures stay in memory and are never saved |
+| Torrents | Downloads magnet links and torrent files, and shares nothing back |
 | Suggestions | Shows history, bookmarks and searches as you type |
 | Stored data | History, bookmarks, open tabs and site permissions are encrypted with a key from your phone's key store |
 | Updates | Looks on GitHub each time it starts, and installs only after you agree |
 
-Extensions, torrents, profiles and tab groups are only in the Windows version for now.
+Extensions, profiles and tab groups are only in the Windows version for now.
 
 ## Installation
 

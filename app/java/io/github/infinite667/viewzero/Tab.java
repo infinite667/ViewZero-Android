@@ -31,6 +31,9 @@ final class Tab {
     private volatile String page = "";
     String title = "";
     Bitmap icon;
+    /** How the page looked last, and which page that was. */
+    Bitmap shot;
+    String shotOf = "";
     boolean home = true, loading, readable, reading, desktop, untrusted;
     /** The new address was chosen but its page is not there yet, so the old one stays hidden. */
     boolean covered;
@@ -57,6 +60,8 @@ final class Tab {
         if (home) return "New tab";
         return !title.isEmpty() ? title : Ui.plain(url);
     }
+    /** Which screen this tab shows, so that an old picture is not taken for a new page. */
+    String place() { return home ? "" : url; }
     boolean shielded() { return shielded; }
     private void look(String page) {
         shielded = main.store.on("shield") && !EXEMPT.contains(Core.host(page));
@@ -147,6 +152,7 @@ final class Tab {
         w.destroy();
     }
     void close() {
+        shot = null;
         drop();
         Core.clear(id);
         Core.failed(id);
@@ -322,6 +328,7 @@ final class Tab {
             for (int wait : new int[]{600, 2000, 5000, 12000})
                 w.postDelayed(() -> { if (now == visit && web == w && main.front() == Tab.this) hide(true); }, wait);
             w.postDelayed(() -> { if (now == visit && web == w) facts(); }, 700);
+            w.postDelayed(() -> { if (now == visit && web == w && main.front() == Tab.this) main.snap(null); }, 1000);
             for (int wait : new int[]{300, 1500, 4000}) w.postDelayed(() -> { if (now == visit && web == w) scan(); }, wait);
         }
         @Override public void onReceivedError(WebView w, WebResourceRequest r, WebResourceError e) {
