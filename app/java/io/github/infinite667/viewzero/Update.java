@@ -35,7 +35,7 @@ final class Update {
     /** Waits for the person to allow ViewZero to install, in the settings of the phone. */
     private boolean asked;
     private BroadcastReceiver answer;
-    private final Runnable silent = () -> { if (state == State.INSTALLING) fail("Android did not answer. Try again."); };
+    private final Runnable silent = () -> { if (state == State.INSTALLING) stop(); };
     Update(Main main) { this.main = main; }
 
     static boolean offered() { return Made.UPDATES; }
@@ -155,11 +155,32 @@ final class Update {
             catch (ActivityNotFoundException e) { asked = false; fail("This phone does not allow it"); }
         }).choice("Cancel", false, () -> {}).show();
     }
+    /** The update was not installed. Told as soon as ViewZero is in front again, because Android or the phone may cover it. */
+    private boolean stopped;
+    private void stop() {
+        set(State.FOUND);
+        stopped = true;
+        if (main.awake) tell();
+    }
+    /** Samsung's Auto Blocker stops apps from outside the stores, and does not tell the app that asked. */
+    private void tell() {
+        if (!stopped || found == null) return;
+        stopped = false;
+        boolean samsung = Build.MANUFACTURER.equalsIgnoreCase("samsung");
+        Sheet s = new Sheet(main, "The update was not installed", samsung
+            ? "If you did not cancel it, Auto Blocker on your phone has probably stopped it. It blocks apps that do not come from an app store.\n\nTo update, open Settings, \"Security and privacy\", \"Auto Blocker\" and turn it off. Update ViewZero, then turn it on again."
+            : "If you did not cancel it, a protection on your phone has probably stopped it. You still have the version from before, and your data is safe.");
+        if (samsung) s.choice("Open the phone's settings", true, () -> {
+            try { main.startActivity(new Intent(Settings.ACTION_SECURITY_SETTINGS)); } catch (ActivityNotFoundException | SecurityException e) { main.say("Open the settings of your phone yourself", null, null); }
+        });
+        s.choice("Try again", !samsung, this::start).choice("Later", false, () -> {}).show();
+    }
     /** The person came back to ViewZero. */
     void back() {
         if (state != State.UNKNOWN && since() >= DAY) main.hand.postDelayed(() -> { if (main.awake) look(false); }, 3000);
-        if (asked) { asked = false; if (main.getPackageManager().canRequestPackageInstalls()) get(); return; }
-        if (state == State.INSTALLING) main.hand.postDelayed(() -> { if (state == State.INSTALLING && main.awake) set(State.FOUND); }, 4000);
+        if (asked) { asked = false; if (main.getPackageManager().canRequestPackageInstalls()) get(); else stop(); return; }
+        tell();
+        if (state == State.INSTALLING) main.hand.postDelayed(() -> { if (state == State.INSTALLING && main.awake) stop(); }, 4000);
     }
     private void get() {
         Release r = found;
@@ -226,8 +247,8 @@ final class Update {
                 if (s == PackageInstaller.STATUS_PENDING_USER_ACTION) {
                     Intent ask = i.getParcelableExtra(Intent.EXTRA_INTENT);
                     try { if (ask != null) main.startActivity(ask); } catch (ActivityNotFoundException | SecurityException e) { fail("Android could not start the update"); }
-                } else if (s == PackageInstaller.STATUS_FAILURE_ABORTED) set(State.FOUND);
-                else if (s != PackageInstaller.STATUS_SUCCESS) { fail(s == PackageInstaller.STATUS_FAILURE_BLOCKED ? "This phone blocked the update" : s == PackageInstaller.STATUS_FAILURE_STORAGE ? "This phone has no space left" : "Android refused the update"); main.say(wrong, null, null); }
+                } else if (s == PackageInstaller.STATUS_FAILURE || s == PackageInstaller.STATUS_FAILURE_ABORTED || s == PackageInstaller.STATUS_FAILURE_BLOCKED) stop();
+                else if (s != PackageInstaller.STATUS_SUCCESS) { fail(s == PackageInstaller.STATUS_FAILURE_STORAGE ? "This phone has no space left" : "Android refused the update"); main.say(wrong, null, null); }
             }
         };
         IntentFilter f = new IntentFilter(DONE);
