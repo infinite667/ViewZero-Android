@@ -4,13 +4,13 @@
 set -e
 cd "$(dirname "$0")"; . "${ANDROID_TOOLS:-../android-tools}/env.sh"
 KIND=${1:-phone}; OUT=out/$KIND; J="$T/sdk/platforms/android-36/android.jar"; W() { cygpath -m "$1"; }
-VERSION=${AS_VERSION:-0.3.1}; CODE=${AS_CODE:-15}
+VERSION=${AS_VERSION:-0.3.2}; CODE=${AS_CODE:-16}
 # Google Play updates its apps itself and forbids this, so "play" builds have no updater.
 LIST=https://github.com/infinite667/ViewZero-Android/releases/latest/download/update.json; FILES=https://github.com/infinite667/ViewZero-Android/releases/download/; UPDATES=true; ABOUT=app/AndroidManifest.xml
 [ $KIND = test ] && { LIST=${TEST_LIST:-$LIST}; FILES=${TEST_FILES:-$FILES}; }
 rm -rf $OUT; mkdir -p $OUT/gen $OUT/classes $OUT/pack/lib dist
 [ $KIND = play ] && { UPDATES=false; ABOUT=$OUT/AndroidManifest.xml; grep -v REQUEST_INSTALL_PACKAGES app/AndroidManifest.xml > $ABOUT; }
-echo "package io.github.infinite667.viewzero; final class Made { static final boolean UPDATES = $UPDATES; static final String LIST = \"$LIST\", FILES = \"$FILES\"; }" > $OUT/gen/Made.java
+echo "package io.github.infinite667.viewzero; final class Made { static final boolean UPDATES = $UPDATES, TEST = $([ $KIND = test ] && echo true || echo false); static final String LIST = \"$LIST\", FILES = \"$FILES\"; }" > $OUT/gen/Made.java
 aapt2 compile --dir app/res -o $OUT/res.zip
 aapt2 link -o $OUT/base.apk -I "$(W $J)" --manifest $ABOUT -A app/assets --java $OUT/gen --min-sdk-version 29 --target-sdk-version 36 --version-code $CODE --version-name $VERSION $OUT/res.zip
 find app/java $OUT/gen -name '*.java' > $OUT/sources

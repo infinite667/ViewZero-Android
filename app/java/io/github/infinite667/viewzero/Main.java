@@ -80,6 +80,7 @@ public class Main extends Activity {
     void workers() {
         if (watched) return;
         watched = true;
+        if (Made.TEST) WebView.setWebContentsDebuggingEnabled(true);
         ServiceWorkerController.getInstance().setServiceWorkerClient(new ServiceWorkerClient() {
             @Override public WebResourceResponse shouldInterceptRequest(WebResourceRequest r) {
                 String from = null;
@@ -612,6 +613,7 @@ public class Main extends Activity {
         if (!store.on("shield")) s.item(R.drawable.i_shield, "The Shield is off", "Turn it on in Settings", () -> page("settings"));
         else s.item(R.drawable.i_shield, on ? "Shield is on: " + t.blocked.get() + " blocked" : "Shield is off for this site", on ? "Turn it off if this site does not work" : "Turn it on again", () -> {
             if (on) Tab.EXEMPT.add(host); else Tab.EXEMPT.remove(host);
+            for (Tab each : all) each.renew();
             if (t.web != null) t.web.reload();
         });
         if (from != null) for (Map.Entry<String, Boolean> e : store.choices(from).entrySet()) {

@@ -25,6 +25,7 @@ This is the Android version of ViewZero, and it is an early version. ViewZero fo
 | Feature | Description |
 |---|---|
 | Ad and Tracker Blocking | Uses EasyList, EasyPrivacy and ViewZero's own rules |
+| Fingerprint Protection | Sites get slightly changed pictures and sounds, so that they can't recognise your phone without cookies. Also sends the "do not sell or share my data" signal |
 | HTTPS First | Tries the secure address first and warns when a site has none |
 | Private Tabs | Behind a PIN or password, with your fingerprint if you want |
 | Vault | Keeps your passwords encrypted, and opens with a master password, a PIN or your fingerprint |

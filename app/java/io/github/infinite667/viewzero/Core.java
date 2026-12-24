@@ -65,6 +65,11 @@ final class Core {
         try { READY.await(4, TimeUnit.SECONDS); } catch (InterruptedException e) { return false; }
         return blocked(url, page, kind);
     }
+    /** What to hide, once the lists are there. */
+    static String hidden(String page, String classes, String ids) {
+        try { READY.await(4, TimeUnit.SECONDS); } catch (InterruptedException e) { return ""; }
+        return hide(page, classes, ids);
+    }
     static byte[] asset(Context c, String name) throws IOException {
         try (InputStream in = c.getAssets().open(name)) {
             ByteArrayOutputStream out = new ByteArrayOutputStream(Math.max(in.available(), 1024));

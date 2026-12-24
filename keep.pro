@@ -4,3 +4,4 @@
 -dontwarn **
 -keepclassmembers class * { @android.webkit.JavascriptInterface <methods>; }
 -keepattributes RuntimeVisibleAnnotations
+-keep interface org.chromium.support_lib_boundary.** { *; }

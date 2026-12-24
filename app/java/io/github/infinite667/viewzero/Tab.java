@@ -34,6 +34,7 @@ final class Tab {
     boolean home = true, loading, readable, reading, desktop, untrusted;
     /** The new address was chosen but its page is not there yet, so the old one stays hidden. */
     boolean covered;
+    private Early early;
     /** The web view holds the error page of Android, which nobody should see. */
     private boolean broken;
     private boolean arriving;
@@ -78,6 +79,7 @@ final class Tab {
         fault = null;
         url = real;
         if (web == null) { web = make(); main.attach(this); if (saved != null) web.restoreState(saved); saved = null; }
+        renew();
         used = SystemClock.elapsedRealtime();
         // The part after # only moves on the same page.
         covered = broken || !same(web.getUrl(), real);
@@ -131,6 +133,7 @@ final class Tab {
         WebView w = web;
         broken = false;
         web = null;
+        early = null;
         loading = reading = readable = false;
         form = new Form();
         typedPass = null;
@@ -210,6 +213,7 @@ final class Tab {
         });
         w.setOnLongClickListener(v -> main.held(this));
         w.setFindListener((at, all, done) -> main.found(at, all));
+        early = Early.in(this, w);
         return w;
     }
     /** The usual name of this engine, without the words that mark a page inside another app. */
@@ -391,9 +395,12 @@ final class Tab {
         main.select(this);
     }
 
+    /** The Shield or a setting changed. Counts from the next page. */
+    void renew() { if (early != null) early.renew(); }
+    /** For phones whose web engine cannot run Early. */
     /** Hides the empty places of adverts. The page only gets rules that hide, never code from a list. */
     private void hide(boolean again) {
-        if (!shielded || web == null || !url.startsWith("http")) return;
+        if (early != null || !shielded || web == null || !url.startsWith("http")) return;
         String page = url;
         run(("(()=>{const c=new Set,i=new Set,l=document.getElementsByTagName('*'),t=l.length;for(let n=0;n<t&&n<2400;n++){const e=l[LATE?t-1-n:n];if(c.size+i.size>=1500)break;"
             + "if(e.id&&e.id.length<90)i.add(e.id);for(const a of e.classList){if(a.length<90)c.add(a);if(c.size>1500)break}}return [[...c],[...i]]})()").replace("LATE", again ? "1" : "0"), v -> {

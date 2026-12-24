@@ -329,7 +329,8 @@ final class Pages extends LinearLayout {
             .choice("Google", !main.store.on("duck"), () -> { main.store.set("duck", false); refresh(); }).choice("DuckDuckGo", main.store.on("duck"), () -> { main.store.set("duck", true); refresh(); }).show());
         option(R.drawable.i_fill, "Search suggestions", "Searches you type go to your search engine. Addresses do not, and private tabs never send any.", "suggest", null);
         fixed.add(heading("Protection"));
-        option(R.drawable.i_shield, "Block ads and trackers", Core.ready ? "Uses EasyList, EasyPrivacy and ViewZero's own rules" : "The lists are not loaded, so nothing is blocked", "shield", null);
+        option(R.drawable.i_shield, "Block ads and trackers", Core.ready ? "Uses EasyList, EasyPrivacy and ViewZero's own rules" : "The lists are not loaded, so nothing is blocked", "shield", () -> { for (Tab t : main.all) t.renew(); });
+        option(R.drawable.i_mask, "Make this phone hard to recognise", "Sites get slightly different pictures and sounds from it, so that they cannot follow you without cookies", "fingers", () -> { for (Tab t : main.all) t.renew(); });
         option(R.drawable.i_lock, "Secure addresses first", "Tries HTTPS first and warns when a site has none", "secure_first", null);
         link(R.drawable.i_camera, "Site permissions", "Forget what sites may use, so that they ask again", () -> new Sheet(main, "Reset all site permissions?", "Every site has to ask again before it uses your camera, microphone or location.")
             .choice("Reset", true, () -> { main.store.resetSites(); main.say("Site permissions reset", null, null); }).choice("Cancel", false, () -> {}).show());
