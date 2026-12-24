@@ -427,6 +427,8 @@ final class Pages extends LinearLayout {
             r.setOnClickListener(v -> { main.leave(); main.fresh((String) p[3], true); });
             fixed.add(r);
         }
+        // Google Play does not want links to other ways of paying, so its version has no such button.
+        if (Made.UPDATES) link(R.drawable.i_heart, "Support ViewZero", "Donate any amount with PayPal", () -> { main.leave(); main.fresh("https://www.paypal.com/paypalme/muratox667", true); });
         android.content.pm.PackageInfo w = WebView.getCurrentWebViewPackage();
         link(R.drawable.i_info, "Web engine", w == null ? "Not found" : "Android System WebView " + w.versionName, () -> {});
         TextView n = Ui.text(main, "Ad blocking: adblock-rust by Brave Software (MPL-2.0), with data by the EasyList authors. Reading mode: Mozilla Readability (Apache-2.0). Translation: Bergamot by Mozilla (MPL-2.0).", 12.5f, Ui.MUTED);

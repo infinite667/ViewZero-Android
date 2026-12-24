@@ -54,6 +54,10 @@ The screens are plain Java, without Gradle or extra libraries. Ad blocking, HTTP
 
 `cargo test` in `core` tests the Rust part. An APK that you build has your own signature, so it cannot update the official one.
 
+## Support ViewZero
+
+ViewZero is free. If you like it, you can [donate with PayPal](https://www.paypal.com/paypalme/muratox667). You get nothing extra for it, and everything keeps working without it.
+
 ## Licence
 
 You can read the code and use the official releases for free. You may not copy the code, build on it or share your own version without permission. See the [licence](LICENSE).

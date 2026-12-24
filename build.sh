@@ -4,7 +4,7 @@
 set -e
 cd "$(dirname "$0")"; . "${ANDROID_TOOLS:-../android-tools}/env.sh"
 KIND=${1:-phone}; OUT=out/$KIND; J="$T/sdk/platforms/android-36/android.jar"; W() { cygpath -m "$1"; }
-VERSION=${AS_VERSION:-0.3.2}; CODE=${AS_CODE:-16}
+VERSION=${AS_VERSION:-0.3.3}; CODE=${AS_CODE:-17}
 # Google Play updates its apps itself and forbids this, so "play" builds have no updater.
 LIST=https://github.com/infinite667/ViewZero-Android/releases/latest/download/update.json; FILES=https://github.com/infinite667/ViewZero-Android/releases/download/; UPDATES=true; ABOUT=app/AndroidManifest.xml
 [ $KIND = test ] && { LIST=${TEST_LIST:-$LIST}; FILES=${TEST_FILES:-$FILES}; }
