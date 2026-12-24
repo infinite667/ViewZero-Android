@@ -30,3 +30,17 @@ codegen-units = 1
 lto = true
 panic = "abort"
 strip = true
+
+# Every request goes through the ad filter, which needs about half the time this way.
+[profile.release.package.adblock]
+opt-level = 3
+[profile.release.package.regex-automata]
+opt-level = 3
+[profile.release.package.memchr]
+opt-level = 3
+[profile.release.package.aho-corasick]
+opt-level = 3
+[profile.release.package.seahash]
+opt-level = 3
+[profile.release.package.flatbuffers]
+opt-level = 3
