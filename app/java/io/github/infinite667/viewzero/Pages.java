@@ -256,6 +256,8 @@ final class Pages extends LinearLayout {
 
     // ---- Downloads
     private void downloads() {
+        // Read before the rows are made: a change in between then counts as new.
+        drawn = state();
         DownloadManager d = main.getSystemService(DownloadManager.class);
         boolean busy = false;
         try (Cursor c = d.query(new DownloadManager.Query())) {
@@ -288,13 +290,32 @@ final class Pages extends LinearLayout {
             fixed.add(at++, heading("Torrents"));
             for (org.json.JSONObject t : all) fixed.add(at++, torrent(t));
         }
+        pace = busy || !all.isEmpty() ? 1000 : 2000;
         // The list of torrents comes from another process and can change at any time.
-        if (!ticking) { ticking = true; postDelayed(this::tick, busy || !all.isEmpty() ? 1000 : 2000); }
+        if (!ticking) { ticking = true; postDelayed(this::tick, pace); }
+    }
+    private String drawn = "";
+    private int pace;
+    /** Everything the list shows, as text. */
+    private String state() {
+        StringBuilder b = new StringBuilder();
+        try (Cursor c = main.getSystemService(DownloadManager.class).query(new DownloadManager.Query())) {
+            while (c != null && c.moveToNext()) for (String k : new String[]{DownloadManager.COLUMN_ID, DownloadManager.COLUMN_STATUS, DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR, DownloadManager.COLUMN_TOTAL_SIZE_BYTES}) b.append(c.getString(c.getColumnIndexOrThrow(k))).append(' ');
+        }
+        return b.append(main.magnet.rows()).toString();
     }
     private void tick() {
         if (touched && isAttachedToWindow()) { postDelayed(this::tick, 300); return; }
         ticking = false;
-        if (isAttachedToWindow()) refresh();
+        // Nobody sees the list while another app is in front, so it waits until ViewZero is back.
+        if (!isAttachedToWindow() || getWindowVisibility() != VISIBLE) return;
+        if (!state().equals(drawn)) { refresh(); return; }
+        ticking = true;
+        postDelayed(this::tick, pace);
+    }
+    @Override protected void onWindowVisibilityChanged(int v) {
+        super.onWindowVisibilityChanged(v);
+        if (v == VISIBLE && !ticking && name.equals("downloads")) refresh();
     }
     private View torrent(org.json.JSONObject t) {
         long id = t.optLong("id");
@@ -493,14 +514,6 @@ final class Pages extends LinearLayout {
         fixed.add(f);
         option(0, "Delete everything when ViewZero closes", "History, cookies, cache and open tabs. If the phone ends ViewZero, it happens at the next start.", "clear_exit", null);
     }
-    private ImageView face(int id) {
-        ImageView v = new ImageView(main);
-        v.setImageResource(id);
-        v.setScaleType(ImageView.ScaleType.CENTER_CROP);
-        v.setOutlineProvider(new ViewOutlineProvider() { @Override public void getOutline(View x, Outline o) { o.setOval(0, 0, x.getWidth(), x.getHeight()); } });
-        v.setClipToOutline(true);
-        return v;
-    }
     private void about() {
         LinearLayout l = Ui.box(main, true);
         l.setGravity(Gravity.CENTER_HORIZONTAL);
@@ -514,13 +527,6 @@ final class Pages extends LinearLayout {
         l.addView(t, Ui.gap(Ui.size(Ui.WRAP, Ui.WRAP), main, 0, 12, 0, 0));
         l.addView(Ui.text(main, version() + " for Android", 14, Ui.MUTED), Ui.size(Ui.WRAP, Ui.WRAP));
         fixed.add(l);
-        Object[][] people = {{R.drawable.author, "Murat Mehmeti", "Developer and publisher", "https://github.com/infinite667"}, {R.drawable.sara, "Sara Neziri", "Collaborator", "https://github.com/sara-neziri-dev"}};
-        for (Object[] p : people) {
-            LinearLayout r = Ui.row(main, face((int) p[0]), (String) p[1], (String) p[2], null);
-            r.getChildAt(0).setLayoutParams(Ui.gap(Ui.size(Ui.dp(main, 42), Ui.dp(main, 42)), main, 0, 0, 14, 0));
-            r.setOnClickListener(v -> { main.leave(); main.fresh((String) p[3], true); });
-            fixed.add(r);
-        }
         // Google Play does not want links to other ways of paying, so its version has no such button.
         if (Made.UPDATES) link(R.drawable.i_heart, "Support ViewZero", "Donate any amount with PayPal", () -> { main.leave(); main.fresh("https://www.paypal.com/paypalme/muratox667", true); });
         android.content.pm.PackageInfo w = WebView.getCurrentWebViewPackage();
